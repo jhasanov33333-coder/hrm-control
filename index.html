@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HRM CONTROL</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--text:#1d2433;--muted:#6b7385;--line:#e3e7ee;--accent:#2563eb;--full:#16a34a;--part:#f59e0b;--zero:#dc2626;--none:#9ca3af}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141c;--card:#18202c;--text:#e7ecf3;--muted:#8d97a8;--line:#263142}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:40px}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px}
+h1{margin:0;font-size:20px}
+.wrap{max-width:720px;margin:0 auto;padding:12px 14px}
+.note{font-size:12px;color:var(--muted)}
+input[type=text],input[type=search],textarea{width:100%;font-size:16px;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);margin-top:8px}
+textarea{min-height:120px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--muted)}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--full);transition:width .3s}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:99px;padding:9px 14px;font-size:14px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.staff{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.nm{font-weight:600;word-break:break-word}
+.tag{font-size:12px;padding:4px 9px;border-radius:99px;color:#fff;white-space:nowrap}
+.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.btns button{border:2px solid transparent;border-radius:12px;padding:12px 2px;font-size:13px;font-weight:600;background:var(--bg);color:var(--text);min-height:48px}
+.btns button.sel{color:#fff}
+.b-full.sel{background:var(--full)}.b-partial.sel{background:var(--part)}.b-zero.sel{background:var(--zero)}.b-none.sel{background:var(--none)}
+.box{background:var(--card);border:1px dashed var(--accent);border-radius:14px;padding:12px;margin-top:12px}
+.box button{width:100%;margin-top:8px;padding:14px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:16px;font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+</style></head>
+<body>
+<header><h1>HRM CONTROL</h1><div class="note" id="who"></div></header>
+<main class="wrap">
+  <input type="text" id="me" placeholder="Ismingizni yozing (masalan: Karimova M.)" autocomplete="off">
+  <section class="stats">
+    <div class="stat"><b id="sTotal">0</b><span>Jami</span></div>
+    <div class="stat"><b id="sFull" style="color:var(--full)">0</b><span>100%</span></div>
+    <div class="stat"><b id="sPart" style="color:var(--part)">0</b><span>Qisman</span></div>
+    <div class="stat"><b id="sZero" style="color:var(--zero)">0</b><span>0%</span></div>
+    <div class="stat"><b id="sNone">0</b><span>Tekshirilmagan</span></div>
+    <div class="stat"><b id="sPct">0%</b><span>Umumiy</span></div>
+  </section>
+  <div class="bar"><i id="barFill"></i></div>
+  <input type="search" id="q" placeholder="F.I.Sh. bo‘yicha qidirish…">
+  <div class="chips" id="chips">
+    <button class="chip on" data-f="all">Barchasi</button>
+    <button class="chip" data-f="full">100%</button>
+    <button class="chip" data-f="partial">Qisman</button>
+    <button class="chip" data-f="zero">0%</button>
+    <button class="chip" data-f="none">Tekshirilmagan</button>
+  </div>
+  <div id="list"></div>
+  <div class="box" id="adminBox" hidden>
+    <div class="nm">Admin: xodimlarni qo‘shish</div>
+    <div class="note">Har qatorga bittadan F.I.Sh. yozing yoki Excel’dan nusxa oling.</div>
+    <textarea id="newNames"></textarea>
+    <input type="text" id="adminKey" placeholder="Admin kalit" autocomplete="off">
+    <button id="addBtn">Qo‘shish</button>
+  </div>
+  <div class="note" id="msg" style="margin-top:12px"></div>
+  <div class="note" style="margin-top:20px"><a href="#" id="adminToggle">Admin kirish</a></div>
+</main>
+<script>
+const LABEL={full:"100%",partial:"Qisman",zero:"0%",none:"Tekshirilmagan"};
+const COLOR={full:"var(--full)",partial:"var(--part)",zero:"var(--zero)",none:"var(--none)"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let roster=[],marks={},filter="all",admin=false;
+let adminKey=localStorage.getItem("hrm-admin")||"";
+$("me").value=localStorage.getItem("hrm-me")||"";
+$("me").addEventListener("input",()=>localStorage.setItem("hrm-me",$("me").value.trim()));
+$("adminKey").value=adminKey;
+
+const headers=()=>adminKey?{"X-Admin-Key":adminKey}:{};
+function statusOf(i){const m=marks["p"+i];return m&&m.s?m.s:"none";}
+
+function render(){
+  const c={full:0,partial:0,zero:0,none:0};
+  roster.forEach((_,i)=>c[statusOf(i)]++);
+  const total=roster.length,pct=total?Math.round(c.full/total*100):0;
+  $("sTotal").textContent=total;$("sFull").textContent=c.full;$("sPart").textContent=c.partial;
+  $("sZero").textContent=c.zero;$("sNone").textContent=c.none;$("sPct").textContent=pct+"%";
+  $("barFill").style.width=pct+"%";
+  const q=$("q").value.trim().toLowerCase();
+  const rows=roster.map((name,i)=>({name,id:"p"+i,s:statusOf(i)}))
+    .filter(r=>filter==="all"||r.s===filter)
+    .filter(r=>!q||r.name.toLowerCase().includes(q))
+    .sort((a,b)=>a.name.localeCompare(b.name,"uz"));
+  if(!roster.length){$("list").innerHTML='<div class="empty">Ro‘yxat hali bo‘sh. Admin xodimlarni qo‘shishi kerak.</div>';return;}
+  if(!rows.length){$("list").innerHTML='<div class="empty">Mos xodim topilmadi.</div>';return;}
+  $("list").innerHTML=rows.map(r=>{
+    const m=marks[r.id]||{};
+    let who="";
+    if(admin&&m.by){
+      const when=m.at?new Date(m.at).toLocaleString("uz",{dateStyle:"short",timeStyle:"short"}):"";
+      who=`<div class="note">${esc(m.by)} · ${esc(when)}</div>`;
+    }
+    const btns=Object.keys(LABEL).map(k=>`<button class="b-${k} ${r.s===k?"sel":""}" data-id="${r.id}" data-s="${k}">${LABEL[k]}</button>`).join("");
+    return `<div class="staff"><div class="top"><span class="nm">${esc(r.name)}</span><span class="tag" style="background:${COLOR[r.s]}">${LABEL[r.s]}</span></div>${who}<div class="btns">${btns}</div></div>`;
+  }).join("");
+}
+
+async function load(){
+  try{
+    const res=await fetch("/api/state",{headers:headers()});
+    const d=await res.json();
+    roster=d.roster;marks=d.marks;admin=d.admin;
+    $("adminBox").hidden=!admin;
+    $("who").textContent=admin?"Admin rejimi: kim belgilagani ko‘rinadi":"Ismingizni yozib, holatni bosing";
+    render();
+  }catch(e){$("msg").textContent="Ulanishda xato. Qayta urinib ko‘ring.";}
+}
+
+$("list").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-s]");if(!b)return;
+  const by=$("me").value.trim();
+  if(!by){$("msg").textContent="Avval ismingizni yozing.";$("me").focus();return;}
+  $("msg").textContent="";
+  const res=await fetch("/api/mark",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id:b.dataset.id,s:b.dataset.s,by})});
+  if(!res.ok){$("msg").textContent="Saqlanmadi, qayta urinib ko‘ring.";return;}
+  await load();
+});
+$("chips").addEventListener("click",e=>{
+  const c=e.target.closest(".chip");if(!c)return;
+  filter=c.dataset.f;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===c));render();
+});
+$("q").addEventListener("input",render);
+$("adminToggle").onclick=e=>{e.preventDefault();$("adminBox").hidden=!$("adminBox").hidden;};
+$("addBtn").onclick=async()=>{
+  adminKey=$("adminKey").value.trim();localStorage.setItem("hrm-admin",adminKey);
+  const names=$("newNames").value;if(!names.trim())return;
+  const res=await fetch("/api/add",{method:"POST",headers:{"Content-Type":"application/json",...headers()},body:JSON.stringify({names})});
+  if(res.ok){const d=await res.json();$("newNames").value="";$("msg").textContent=d.added+" ta xodim qo‘shildi.";await load();}
+  else $("msg").textContent="Admin kalit noto‘g‘ri.";
+};
+load();
+setInterval(load,5000);
+</script></body></html>
