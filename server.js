@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_KEY = process.env.ADMIN_KEY || 'change-me';   // set this in hosting env vars!
+const ADMIN_KEY = 'hrm2026';
 const DATA = path.join(__dirname, 'data.json');
 const STATUSES = ['full', 'partial', 'zero', 'none'];
 
